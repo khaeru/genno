@@ -1,8 +1,10 @@
 What's new
 **********
 
-.. Next release
-.. ============
+Next release
+============
+
+- Fix :py:`repr()` and :py:`str()` of :attr:`.AttrSeries.coords` with :mod:`xarray` 2026.12.0 and later (:issue:`207`).
 
 v1.31.0 (2026-10-16)
 ====================

@@ -236,8 +236,13 @@ class TestQuantity:
 
         assert isinstance(coords["x"], xr.DataArray)
 
+        result = repr(coords)
+        assert "x0" in result and "y4" in result
+        assert result == str(coords)
+
         coords = genno.Quantity(3, units="kg").coords
         assert [] == list(coords)
+        assert repr(xr.DataArray(3).coords) == repr(coords) == str(coords)
 
     def test_copy_modify(self, a) -> None:
         """Making a Quantity another produces a distinct attrs dictionary."""

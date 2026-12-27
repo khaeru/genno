@@ -65,7 +65,7 @@ class AttrSeriesCoordinates(Coordinates):
         for name, levels in zip(self._idx.names, self._idx.levels):
             if name is None:
                 continue
-            result[name] = levels.unique()
+            result[name] = xr.IndexVariable((name,), levels.unique())
         return result
 
     def __contains__(self, key: Hashable) -> bool:
