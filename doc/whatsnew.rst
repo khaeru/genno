@@ -1,8 +1,10 @@
 What's new
 **********
 
-.. Next release
-.. ============
+Next release
+============
+
+- Explain how to use distinct :class:`~genno.Key` tags to avoid ambiguous partial sums (:issue:`130`).
 
 v1.31.0 (2026-10-16)
 ====================

@@ -232,7 +232,7 @@ Also:
 
    - after it has been manipulated by other computations, e.g.
 
-     >>> k3 = k1.add_tag(""normalized")
+     >>> k3 = k1.add_tag("normalized")
      >>> k3
      <foo:a-b-c:normalized>
      >>> k4 = k3 + "rescaled"
@@ -243,6 +243,22 @@ Also:
 
    - Keys with the same name, dimensions, and tag compare and :func:`hash` equal—even if the dimensions are in a different order.
    - A key compares (but does *not* :func:`hash`) equal to a :class:`str` with the same name, dimensions (in any order) and tag.
+
+   .. tip::
+
+      Use distinct tags for quantities with the same name and overlapping dimensions when adding them with :py:`sums=True`.
+      Otherwise, different partial sums can have the same key.
+      For example, summing over :math:`b, c` in the first quantity and :math:`d, e` in the second leaves only :math:`a` in both:
+
+      >>> Key("foo:a-b-c:bar") / ("b", "c")
+      <foo:a:bar>
+      >>> Key("foo:a-d-e:bar") / ("d", "e")
+      <foo:a:bar>
+
+      Give the second quantity a different tag to keep both sums accessible:
+
+      >>> Key("foo:a-d-e:baz") / ("d", "e")
+      <foo:a:baz>
 
    :py:`repr(key)` prints the Key in angle brackets ('<>') to signify that it is a Key object.
 
