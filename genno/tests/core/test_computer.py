@@ -110,6 +110,39 @@ class TestComputer:
         c.add_single(bar, foo)
         assert c.graph[bar] is foo
 
+    def test_last_modified(self, c: Computer) -> None:
+        assert c.last_modified == ()
+        c.add("foo:x-y", 1, sums=True)
+        assert set(c.last_modified) == {
+            Key(k) for k in ("foo:x-y", "foo:", "foo:x", "foo:y")
+        }
+
+        c.add_single("foo:x-y", 2)
+        assert c.last_modified == (Key("foo:x-y"),)
+        c.add_queue([("a", 1), ("b", 2), ("a", 3)])
+        assert c.last_modified == ("a", "b")
+        assert c.get("a") == 3
+        assert c.last_modified == ("a", "b")
+
+        with pytest.raises(AttributeError):
+            c.last_modified = ()  # type: ignore[misc]
+
+    def test_last_modified_nested(self, c: Computer) -> None:
+        def add_pair(computer: Computer) -> str:
+            computer.add("first", 1)
+            computer.add("last", 2)
+            return "last"
+
+        assert c.add("apply", add_pair) == "last"
+        assert c.last_modified == ("first", "last")
+        assert Computer().last_modified == ()
+
+        with pytest.raises(KeyExistsError):
+            c.add_single("first", 3, strict=True)
+        assert c.last_modified == ()
+        c.add("last_modified", 4)
+        assert c.last_modified == ("last_modified",)
+
     def test_add_warn(self, recwarn: pytest.WarningsRecorder, c: Computer) -> None:
         # No warning emitted with DEFAULT_WARN_ON_RESULT_TUPLE = False
         assert 0 == len(recwarn)

@@ -10,12 +10,12 @@ from collections.abc import (
     Sequence,
 )
 from copy import copy
-from functools import lru_cache, partial
+from functools import lru_cache, partial, wraps
 from importlib import import_module
 from inspect import signature
 from itertools import compress
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Self, cast
+from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 from warnings import catch_warnings, warn
 
 import dask
@@ -48,6 +48,27 @@ log = logging.getLogger(__name__)
 #: :py:`c.configure(config={"warn on result tuple": False})`.
 DEFAULT_WARN_ON_RESULT_TUPLE = False
 
+_F = TypeVar("_F", bound=Callable)
+
+
+def _track_changes(method: _F) -> _F:
+    """Group writes by nested calls into a single operation."""
+
+    @wraps(method)
+    def wrapped(self: "Computer", *args, **kwargs):
+        graph = self.graph
+        if graph._recording is not None:
+            return method(self, *args, **kwargs)
+
+        graph._recording = {}
+        try:
+            return method(self, *args, **kwargs)
+        finally:
+            self._last_modified = tuple(graph._recording)
+            graph._recording = None
+
+    return cast(_F, wrapped)
+
 
 class Computer:
     """Class for describing and executing computations.
@@ -75,6 +96,7 @@ class Computer:
     # Action to take on failed items on add_queue(). This is a stack; the rightmost
     # element is current; the leftmost is the default.
     _queue_fail: MutableSequence[int]
+    _last_modified: tuple["KeyLike", ...] = ()
 
     def __init__(self, **kwargs: Any) -> None:
         self.graph = Graph(config=dict())
@@ -117,6 +139,7 @@ class Computer:
 
     # Configuration
 
+    @_track_changes
     def configure(
         self,
         path: Path | str | None = None,
@@ -270,6 +293,17 @@ class Computer:
 
     # Add computations to the Computer
 
+    @property
+    def last_modified(self) -> tuple["KeyLike", ...]:
+        """Task keys written by the most recent graph-building operation.
+
+        Each key appears once, in order of first write, including nested calls and
+        writes completed before an error. Reading results and editing :attr:`graph`
+        directly do not replace this tuple.
+        """
+        return self._last_modified
+
+    @_track_changes
     def add(self, data, *args, **kwargs) -> "KeyLike":
         """General-purpose method to add computations.
 
@@ -288,6 +322,7 @@ class Computer:
         add_single
         add_queue
         apply
+        last_modified
         .iter_keys
         .single_key
         """
@@ -296,9 +331,13 @@ class Computer:
         if isinstance(data, Sequence) and not isinstance(data, str):
             # Sequence of (args, kwargs) or args; use add_queue()
             return _warn_on_result(self, self.add_queue(data, *args, **kwargs))
-        elif isinstance(data, str) and data in dir(self) and data != "add":
+        elif (
+            isinstance(data, str)
+            and data != "add"
+            and callable(method := getattr(self, data, None))
+        ):
             # Name of another method such as "apply" or "eval"
-            return _warn_on_result(self, getattr(self, data)(*args, **kwargs))
+            return _warn_on_result(self, method(*args, **kwargs))
 
         # Possibly identify a named or direct callable in `data` or `args[0]`
         func: Callable | None = None
@@ -367,6 +406,7 @@ class Computer:
         """
         return caching.decorate(func, computer=self)
 
+    @_track_changes
     def add_queue(  # noqa: C901  FIXME reduce complexity from 11 → ≤10
         self,
         queue: Iterable[tuple],
@@ -459,6 +499,7 @@ class Computer:
         return tuple(added)
 
     # Generic graph manipulations
+    @_track_changes
     def add_single(
         self, key: "KeyLike", *computation, strict=False, index=False
     ) -> "KeyLike":
@@ -535,6 +576,7 @@ class Computer:
             )
         )
 
+    @_track_changes
     def apply(
         self, generator: Callable, *keys, **kwargs
     ) -> "KeyLike | tuple[KeyLike, ...]":
@@ -595,6 +637,7 @@ class Computer:
 
             return tuple(result) if len(result) > 1 else result[0]
 
+    @_track_changes
     def duplicate(self, key: "KeyLike", tag: str) -> "KeyLike":
         """Duplicate the task at `key` and all of its inputs.
 
@@ -620,6 +663,7 @@ class Computer:
 
         return new_key
 
+    @_track_changes
     def eval(self, expr: str) -> tuple[Key, ...]:
         r"""Evaluate `expr` to add tasks and keys.
 
@@ -709,6 +753,7 @@ class Computer:
             # Unwrap config from protection applied above
             self.graph["config"] = self.graph["config"][0].data
 
+    @_track_changes
     def insert(self, key: "KeyLike", *args, tag: str = "pre", **kwargs) -> None:
         """Insert a task before `key`, using `args`, `kwargs`.
 
@@ -910,6 +955,7 @@ class Computer:
             print(result, end="\n")
         return result
 
+    @_track_changes
     def update(self, other: Self) -> None:
         """Update Computer with the contents of `other`.
 

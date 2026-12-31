@@ -34,6 +34,7 @@ class Graph(dict):
 
     _unsorted: dict["KeyLike", "KeyLike"] = dict()
     _full: dict[Key, Key] = dict()
+    _recording: dict["KeyLike", None] | None = None
 
     def __init__(self, *args, **kwargs) -> None:
         # Initialize members
@@ -57,6 +58,9 @@ class Graph(dict):
                 self._full[nodim] = k
         else:
             self._unsorted[k] = key
+
+        if self._recording is not None and key != "config":
+            self._recording[key] = None
 
     def _deindex(self, key: "KeyLike") -> None:
         """Remove `key` from the indices."""
