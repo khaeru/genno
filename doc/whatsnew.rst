@@ -1,8 +1,11 @@
 What's new
 **********
 
-.. Next release
-.. ============
+Next release
+============
+
+- Inspect the keys written by a single operation, including nested calls, with
+  :attr:`.Computer.last_modified` (:issue:`161`).
 
 v1.31.0 (2026-10-16)
 ====================

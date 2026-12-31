@@ -35,6 +35,7 @@ Also:
       default_key
       graph
       keys
+      last_modified
       modules
       unit_registry
 
